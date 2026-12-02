@@ -1,10 +1,17 @@
-# Team-Project-Operating-System-IUT
-Term Project from Operating System in INHA University in Tashkent
+# SOC 3010 Operating Systems - Term Project
+## Distributed Job Runner System
+Team Number: 09
 
 Related things to project are in the Resources.
 
-### NOTES
-1. Use the develop branch if you are going to vibe code so you will not mess up anyone elses work
+Component Owners:
+- **Protocol and Client**: U2410285
+- **Scheduler and Policy**: 
+- **Worker and Limits**: 
+- **Durability and Recovery**: 
+- **Operations and Report**:
+- **Testing and Load**:
 
-### MESSAGES
+### MESSAGES (to be deleted in the completion of the project)
 mxwee: use as notes to let other people know about things.
+mxwee: created bare minimum of everything for others to work on
