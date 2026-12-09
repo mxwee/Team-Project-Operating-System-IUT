@@ -1,6 +1,7 @@
 jobs.log
 out/
 build/
+/.vscode
 /server
 /worker
 /client
