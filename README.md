@@ -5,10 +5,10 @@ Team Number: 09
 Related things to project are in the Resources.
 
 Component Owners:
-- **Protocol and Client**: 
-- **Scheduler and Policy**: 
-- **Worker and Limits**: 
-- **Durability and Recovery**: 
+- **Protocol and Client**: U2410253
+- **Scheduler and Policy**: U2410246
+- **Worker and Limits**: U2410255
+- **Durability and Recovery**: U2410189
 - **Operations and Report**: U2410285
 - **Testing and Load**:
 

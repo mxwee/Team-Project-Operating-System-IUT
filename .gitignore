@@ -1,0 +1,8 @@
+jobs.log
+out/
+build/
+/server
+/worker
+/client
+*.out
+*.dep
