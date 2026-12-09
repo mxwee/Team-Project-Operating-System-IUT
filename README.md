@@ -13,6 +13,6 @@ Component Owners:
 - **Testing and Load**:
 
 ### MESSAGES (to be deleted in the completion of the project)
-mxwee: use as notes to let other people know about things.
-mxwee: created bare minimum of everything for others to work on
+mxwee: use as notes to let other people know about things.\
+mxwee: created bare minimum of everything for others to work on\
 mxwee: merged the draft of component 1 from develop branch to main. Also Makefile draft will be added and let me know when you add some new code files to the project so I will edit the make according to it
