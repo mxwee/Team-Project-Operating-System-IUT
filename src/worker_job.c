@@ -46,7 +46,7 @@ int worker_run_job(const char *command, unsigned timeout_seconds,
         return -1;
     }
     if (pid == 0) {
-        /* A group lets a single signal stop both sh and children it starts. */
+        // A group lets a single signal stop both sh and children it starts.
         if (setpgid(0, 0) == -1 || dup2(fd, STDOUT_FILENO) == -1 ||
             dup2(fd, STDERR_FILENO) == -1)
             _exit(127);
@@ -56,7 +56,7 @@ int worker_run_job(const char *command, unsigned timeout_seconds,
     }
     close(fd);
     result->pid = pid;
-    (void)setpgid(pid, pid); /* May race with the child's exec; child sets it too. */
+    (void)setpgid(pid, pid); // May race with the child's exec; child sets it too. 
     clock_gettime(CLOCK_MONOTONIC, &started);
 
     for (;;) {
