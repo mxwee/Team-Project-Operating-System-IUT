@@ -22,6 +22,8 @@ typedef struct {
     int active;
     JobState state;
     time_t submitted_at;
+    int worker;
+    char result[48];
 } job_t;
 
 #endif
