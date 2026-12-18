@@ -10,7 +10,7 @@ Component Owners:
 - **Worker and Limits**: U2410255
 - **Durability and Recovery**: U2410189
 - **Operations and Report**: U2410285
-- **Testing and Load**:
+- **Testing and Load**: U2410037
 
 ### MESSAGES (to be deleted in the completion of the project)
 mxwee: use as notes to let other people know about things.\
