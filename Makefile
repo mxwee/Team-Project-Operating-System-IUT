@@ -10,8 +10,8 @@ BUILD:=build
 
 COMMON:=src/protocol.c
 
-SERVER_SRC:=src/server.c $(COMMON)
-WORKER_SRC:=src/worker.c $(COMMON)
+SERVER_SRC:=src/server.c src/jobs.c src/scheduler.c $(COMMON)
+WORKER_SRC:=src/worker.c src/worker_job.c $(COMMON)
 CLIENT_SRC:=src/client.c $(COMMON)
 
 SERVER_OBJ:= $(SERVER_SRC:src/%.c=$(BUILD)/%.out)
@@ -37,8 +37,12 @@ $(BUILD)/%.out: src/%.c | $(BUILD)
 $(BUILD):
 	mkdir -p $(BUILD)
 
-check: all
+check: all scheduler-check
 	./tests/here-will-be-some-tests
+
+scheduler-check: | $(BUILD)
+	$(CC) -Wall -Wextra -Iinclude -o $(BUILD)/test_scheduler tests/test_scheduler.c src/scheduler.c
+	./$(BUILD)/test_scheduler
 
 # removes only things make built
 clean:
@@ -49,6 +53,6 @@ distclean: clean
 #	rm -f jobs.log
 	rm -rf out
 
--include $(SERVER_OBJ:.out=.dep) $(WORKER_OBJ:.out=.dep) $(CLIENT_OBJ:.out=.dep)
+-include $(SERVER_OBJ:.out=.d) $(WORKER_OBJ:.out=.d) $(CLIENT_OBJ:.out=.d)
 
-.PHONY: all check clean distclean
+.PHONY: all check scheduler-check clean distclean

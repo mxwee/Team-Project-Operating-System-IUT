@@ -1,4 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE
 #include "worker_job.h"
 
 #include <errno.h>
@@ -33,7 +33,7 @@ int worker_run_job(const char *command, unsigned timeout_seconds,
         return -1;
     }
     memset(result, 0, sizeof *result);
-    fd = mkstemp(path);
+    fd = mkostemp(path, O_CLOEXEC);
     if (fd < 0)
         return -1;
 
@@ -51,6 +51,7 @@ int worker_run_job(const char *command, unsigned timeout_seconds,
             dup2(fd, STDERR_FILENO) == -1)
             _exit(127);
         close(fd);
+        signal(SIGPIPE, SIG_DFL);
         execl("/bin/sh", "sh", "-c", command, (char *)NULL);
         _exit(127);
     }

@@ -2,6 +2,7 @@
 #include "worker_job.h"
 #include "../include/protocol.h"
 #include <errno.h>
+#include <fcntl.h>
 #include <netdb.h>
 #include <pthread.h>
 #include <signal.h>
@@ -53,7 +54,7 @@ static int connect_server(const char *host, const char *port)
     hints.ai_socktype = SOCK_STREAM;
     if (getaddrinfo(host, port, &hints, &addrs)) return -1;
     for (a = addrs; a; a = a->ai_next) {
-        fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+        fd = socket(a->ai_family, a->ai_socktype | SOCK_CLOEXEC, a->ai_protocol);
         if (fd < 0) continue;
         if (connect(fd, a->ai_addr, a->ai_addrlen) == 0) break;
         close(fd);
@@ -74,13 +75,15 @@ static void *execute(void *arg)   //I wanna sleep
     if (worker_run_job(s->command, s->timeout, &s->stop, &r) < 0) {
         fprintf(stderr, "worker: job %s: %s\n", s->id, strerror(errno));
         atomic_store(&s->done, 1);
+        shutdown(server_fd, SHUT_RDWR);
         return NULL;
     }
-    f = fopen(r.output_path, "rb");
+    f = fopen(r.output_path, "rbe");
     if (!f || fstat(fileno(f), &st) < 0) {
         if (f) fclose(f);
         unlink(r.output_path);
         atomic_store(&s->done, 1);
+        shutdown(server_fd, SHUT_RDWR);
         return NULL;
     }
     if (r.kind == JOB_DONE)
@@ -92,9 +95,20 @@ static void *execute(void *arg)   //I wanna sleep
     else
         len = snprintf(header, sizeof header, "REPORT %s %lld KILLED SIGNAL %d\n", s->id, (long long)st.st_size, r.number);
     pthread_mutex_lock(&send_lock);
-    if (len > 0 && (size_t)len < sizeof header && send_all(header, (size_t)len) == 0)
-        while ((n = fread(bytes, 1, sizeof bytes, f)) > 0)
-            if (send_all(bytes, n) < 0) break;
+    /* The job is no longer running. A new RUN may arrive as soon as the
+       server receives this report, so make the slot joinable first. */
+    atomic_store(&s->done, 1);
+    int ok = len > 0 && (size_t)len < sizeof header && send_all(header, (size_t)len) == 0;
+    if (ok) {
+        unsigned long long remaining = (unsigned long long)st.st_size;
+        while (remaining) {
+            size_t want = remaining < sizeof bytes ? (size_t)remaining : sizeof bytes;
+            n = fread(bytes, 1, want, f);
+            if (!n || send_all(bytes, n)) { ok = 0; break; }
+            remaining -= n;
+        }
+    }
+    if (!ok) shutdown(server_fd, SHUT_RDWR);
     pthread_mutex_unlock(&send_lock);
     fclose(f);
     unlink(r.output_path);
@@ -141,6 +155,7 @@ int main(int argc, char **argv)
     }
     slots = calloc(k, sizeof *slots);
     if (!slots) return 1;
+    for (size_t i = 0; i < k; i++) { atomic_init(&slots[i].stop, STOP_NONE); atomic_init(&slots[i].done, 0); }
     action.sa_handler = on_term;
     sigemptyset(&action.sa_mask);
     sigaction(SIGTERM, &action, NULL);
@@ -173,7 +188,7 @@ int main(int argc, char **argv)
                 }
                 if (!slots[i].started) break;
             }
-            if (i == k) { fprintf(stderr, "worker: capacity reached\n"); continue; }
+            if (i == k) { fprintf(stderr, "worker: capacity reached\n"); shutdown(server_fd, SHUT_RDWR); break; }
             struct slot *s = &slots[i];
             snprintf(s->id, sizeof s->id, "%s", id);
             snprintf(s->command, sizeof s->command, "%s", line + offset);
@@ -181,7 +196,7 @@ int main(int argc, char **argv)
             atomic_store(&s->stop, STOP_NONE);
             atomic_store(&s->done, 0);
             if (pthread_create(&s->thread, NULL, execute, s) == 0) s->started = 1;
-            else fprintf(stderr, "worker: thread failed\n");
+            else { fprintf(stderr, "worker: thread failed\n"); shutdown(server_fd, SHUT_RDWR); }
         } else if (strncmp(line, "CANCEL ", 7) == 0) {
             for (size_t i = 0; i < k; i++)
                 if (slots[i].started && !atomic_load(&slots[i].done) &&
