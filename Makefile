@@ -10,8 +10,8 @@ BUILD:=build
 
 COMMON:=src/protocol.c
 
-SERVER_SRC:=src/server.c $(COMMON)
-WORKER_SRC:=src/worker.c $(COMMON)
+SERVER_SRC:=src/server.c src/jobs.c src/scheduler.c $(COMMON)
+WORKER_SRC:=src/worker.c src/worker_job.c $(COMMON)
 CLIENT_SRC:=src/client.c $(COMMON)
 
 SERVER_OBJ:= $(SERVER_SRC:src/%.c=$(BUILD)/%.out)

@@ -14,17 +14,9 @@
 #include <signal.h>
 
 #include "../include/protocol.h"
+#include "../include/job.h"
 
 #define MAX_JOBS 100
-
-// some basic information stored for each submitted job.
-typedef struct {
-    int id;
-    int timeout;
-    int priority;
-    char command[MAX_LINE];
-    int active;
-} job_t;
 
 static job_t jobs[MAX_JOBS];
 static int next_id = 1;
@@ -84,6 +76,18 @@ static job_t *find_job(int id)
     return NULL;
 }
 
+static const char *job_state_to_string(JobState state)
+{
+    switch (state) {
+        case QUEUED:    return "QUEUED";
+        case RUNNING:   return "RUNNING";
+        case DONE:      return "DONE";
+        case KILLED:    return "KILLED";
+        case CANCELLED: return "CANCELLED";
+        default:        return "UNKNOWN";
+    }
+}
+
 //// handle one client request
 static void handle_client(int fd)
 {
@@ -134,6 +138,8 @@ static void handle_client(int fd)
                      "%s", buf + offset);
 
             job->active = 1;
+            job->state = QUEUED;
+            job->submitted_at = time(NULL);
 
             snprintf(reply, sizeof reply,
                      "%s %d\n", REPLY_OK, job->id);
@@ -158,7 +164,10 @@ static void handle_client(int fd)
             } else {
                 // jobs are only stored at this stage
                 snprintf(reply, sizeof reply,
-                         "%s %d QUEUED\n", REPLY_OK, job->id);
+                        "%s %d %s\n",
+                        REPLY_OK,
+                        job->id,
+                        job_state_to_string(job->state));
             }
         }
 
