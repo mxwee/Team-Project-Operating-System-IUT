@@ -1,6 +1,6 @@
 /* server.c - basic job submission and status server
  *
- * Usage: ./server <port>
+ * Usage: ./server <port> [fifo/priority]
  */
 
 #define _POSIX_C_SOURCE 200112L // so the code compiles on the lab machines
@@ -15,11 +15,13 @@
 
 #include "../include/protocol.h"
 #include "../include/job.h"
+#include "../include/scheduler.h"
 
 #define MAX_JOBS 100
 
 static job_t jobs[MAX_JOBS];
 static int next_id = 1;
+static SchedulingPolicy scheduling_policy = SCHED_FIFO;
 
 //// read one request from client 
 static int read_line(int fd, char *buf, size_t size)
@@ -88,6 +90,26 @@ static const char *job_state_to_string(JobState state)
     }
 }
 
+static void dispatch_next_job(void)
+{
+    job_t *job = scheduler_select_next(
+        jobs,
+        MAX_JOBS,
+        scheduling_policy
+    );
+
+    if (job == NULL)
+        return;
+
+    printf(
+        "[Scheduler] Selected job: %d, priority: %d\n",
+        job->id,
+        job->priority
+    );
+
+    fflush(stdout);
+}
+
 //// handle one client request
 static void handle_client(int fd)
 {
@@ -140,6 +162,8 @@ static void handle_client(int fd)
             job->active = 1;
             job->state = QUEUED;
             job->submitted_at = time(NULL);
+
+            dispatch_next_job();
 
             snprintf(reply, sizeof reply,
                      "%s %d\n", REPLY_OK, job->id);
@@ -220,12 +244,39 @@ static int create_server(const char *port)
     return server_fd;
 }
 
+static int parse_scheduling_policy(const char *policy)
+{
+    if (strcmp(policy, "fifo") == 0) {
+        scheduling_policy = SCHED_FIFO;
+        return 0;
+    }
+
+    if (strcmp(policy, "priority") == 0) {
+        scheduling_policy = SCHED_PRIORITY;
+        return 0;
+    }
+
+    return -1;
+}
+
 int main(int argc, char *argv[])
 {
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s <port>\n", argv[0]);
+    if (argc != 2 && argc != 3) {
+        fprintf(stderr, "Usage: %s <port> [fifo|priority]\n",
+                argv[0]);
         return EXIT_BAD;
     }
+
+    if (argc == 3) {
+        if (parse_scheduling_policy(argv[2]) != 0) {
+            fprintf(stderr, "Invalid scheduling policy: %s\n",
+                    argv[2]);
+            return EXIT_BAD;
+        }
+    }
+
+    printf("[Scheduler] Policy: %s\n",
+        scheduling_policy == SCHED_FIFO ? "FIFO" : "PRIORITY");
 
     // prevent the server from terminating if a client disconnects
     signal(SIGPIPE, SIG_IGN);
