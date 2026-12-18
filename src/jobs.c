@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "journal.h"
+#include <errno.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static job_t *jobs;
 static int count, capacity, log_fd;
@@ -34,7 +38,6 @@ static int final_state(const char *s)
         (sscanf(s, "KILLED SIGNAL %3u%c", &n, &extra) == 1 && n > 0 && n < 128);
 }
 
-/* Replay never appends. Unknown records have no effect. */
 static job_t *apply(const char *line)
 {
     char id[32];
@@ -71,4 +74,49 @@ static job_t *apply(const char *line)
     strcpy(j->result, s);
     j->worker = -1;
     return j;
+}
+
+static job_t *commit(const char *line)
+{
+    if (journal_append(log_fd, line) < 0) {
+        perror("jobs.log");
+        _exit(1);
+    }
+    job_t *j = apply(line);
+    if (!j) abort();
+    return j;
+}
+
+static void change(job_t *j, const char *state)
+{
+    char line[96];
+    snprintf(line, sizeof line, "STATE T09-%d %s", j->id, state);
+    commit(line);
+}
+
+int jobs_open(void)
+{
+    if (mkdir("out", 0755) && errno != EEXIST) return -1;
+    log_fd = journal_open("jobs.log");
+    if (log_fd < 0) return -1;
+    int fd = journal_read_open("jobs.log");
+    if (fd < 0) return -1;
+    char line[JOURNAL_LINE];
+    while (journal_next(fd, line, sizeof line)) apply(line);
+    off_t end = lseek(fd, 0, SEEK_CUR);
+    journal_read_close(fd);
+    if (end < 0 || end != lseek(log_fd, 0, SEEK_END)) return -1;
+    for (int i = 0; i < count; i++)
+        if (jobs[i].state == RUNNING) change(&jobs[i], "QUEUED");
+    return 0;
+}
+
+job_t *jobs_submit(int timeout, int priority, const char *command)
+{
+    char line[JOURNAL_LINE];
+    if (!*command || strchr(command, '\n') || timeout < 1 || timeout > 999999999 ||
+        priority < 0 || priority > 9 || count >= 999999999) return NULL;
+    int n = snprintf(line, sizeof line, "SUBMIT T09-%d %d %d %s",
+                     count + 1, timeout, priority, command);
+    return n > 0 && n < JOURNAL_LINE ? commit(line) : NULL;
 }
