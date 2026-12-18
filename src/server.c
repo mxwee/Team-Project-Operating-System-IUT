@@ -1,6 +1,6 @@
 /* server.c - basic job submission and status server
  *
- * Usage: ./server <port>
+ * Usage: ./server <port> [fifo/priority]
  */
 
 #define _POSIX_C_SOURCE 200112L // so the code compiles on the lab machines
