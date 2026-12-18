@@ -120,3 +120,43 @@ job_t *jobs_submit(int timeout, int priority, const char *command)
                      count + 1, timeout, priority, command);
     return n > 0 && n < JOURNAL_LINE ? commit(line) : NULL;
 }
+
+void jobs_assign(job_t *j, int worker)
+{
+    change(j, "RUNNING");
+    j->worker = worker;
+}
+
+void jobs_disconnect(int worker)
+{
+    for (int i = 0; i < count; i++)
+        if (jobs[i].worker == worker) change(&jobs[i], "QUEUED");
+}
+
+FILE *jobs_output(const char *id)
+{
+    char path[64];
+    snprintf(path, sizeof path, "out/%s", id);
+    return fopen(path, "rb");
+}
+
+int jobs_finish(job_t *j, const char *result, FILE *output)
+{
+    if (!final_state(result) || final_state(j->result)) return -1;
+    char path[64], buf[8192];
+    snprintf(path, sizeof path, "out/T09-%d", j->id);
+    FILE *f = fopen(path, "wb");
+    if (!f) return -1;
+    int failed = 0;
+    if (output) {
+        if (fseek(output, 0, SEEK_SET)) failed = 1;
+        size_t n;
+        while (!failed && (n = fread(buf, 1, sizeof buf, output)))
+            if (fwrite(buf, 1, n, f) != n) failed = 1;
+        if (ferror(output)) failed = 1;
+    }
+    if (fflush(f) || fsync(fileno(f))) failed = 1;
+    if (fclose(f) || failed) return -1;
+    change(j, result);
+    return 0;
+}
