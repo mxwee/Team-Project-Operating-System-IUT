@@ -3,6 +3,8 @@
  * Usage:
  *   ./client <host> <port> submit "<command>" <timeout>
  *   ./client <host> <port> status <id>
+ *   ./client <host> <port> cancel <id>
+ *   ./client <host> <port> fetch <id>
  */
 
 #define _POSIX_C_SOURCE 200112L // so the code compiles on the lab machines
@@ -13,6 +15,7 @@
 #include <sys/socket.h>
 #include <netdb.h>
 #include <errno.h>
+#include <limits.h>
 
 #include "../include/protocol.h"
 
@@ -89,14 +92,37 @@ static int connect_server(const char *host, const char *port)
     return fd;
 }
 
+//// convert a string to a positive integer
+static int parse_positive_int(const char *str, int *value)
+{
+    char *end;
+    long number;
+
+    if (str == NULL || *str == '\0')
+        return -1;
+
+    errno = 0;
+    number = strtol(str, &end, 10);
+
+    if (errno == ERANGE || *end != '\0' ||
+        number < 1 || number > INT_MAX)
+        return -1;
+
+    *value = (int)number;
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
     char buf[MAX_LINE];
     int len;
+    int id;
 
     if (argc < 5) {
         fprintf(stderr, "Usage: %s <host> <port> submit \"<command>\" <timeout>\n", argv[0]);
         fprintf(stderr, "       %s <host> <port> status <id>\n", argv[0]);
+        fprintf(stderr, "       %s <host> <port> cancel <id>\n", argv[0]);
+        fprintf(stderr, "       %s <host> <port> fetch <id>\n", argv[0]);
         return EXIT_BAD;
     }
 
@@ -121,14 +147,24 @@ int main(int argc, char *argv[])
         len = snprintf(buf, sizeof buf,
                        "SUBMIT %d 0 %s\n", timeout, argv[4]);
 
-    // prepare a STATUS request
-    } else if (strcmp(action, "status") == 0) {
+    // prepare a STATUS, CANCEL, FETCH request
+    } else if (strcmp(action, "status") == 0 || strcmp(action, "cancel") == 0 || strcmp(action, "fetch") == 0) {
         if (argc != 5) {
-            fprintf(stderr, "client: invalid status arguments\n");
+            fprintf(stderr, "client: invalid arguments\n");
             return EXIT_BAD;
         }
 
-        len = snprintf(buf, sizeof buf, "STATUS %s\n", argv[4]);
+        if (parse_positive_int(argv[4], &id) < 0) {
+            fprintf(stderr, "client: job ID must be positive integer\n");
+            return EXIT_BAD;
+        }
+
+        if (strcmp(action, "status") == 0) 
+            len = snprintf(buf, sizeof buf, "STATUS %s\n", argv[4]);
+        else if (strcmp(action, "cancel") == 0)
+            len = snprintf(buf, sizeof buf, "CANCEL %s\n", argv[4]);
+        else if (strcmp(action, "fetch") == 0)
+            len = snprintf(buf, sizeof buf, "FETCH %s\n", argv[4]);
 
     } else {
         fprintf(stderr, "client: unknown command\n");
