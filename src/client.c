@@ -137,9 +137,9 @@ int main(int argc, char *argv[])
             return EXIT_BAD;
         }
 
-        int timeout = atoi(argv[5]);
+        int timeout;
 
-        if (timeout < 1) {
+        if (parse_positive_int(argv[5], &timeout) < 0) {
             fprintf(stderr, "client: invalid timeout\n");
             return EXIT_BAD;
         }
